@@ -74,6 +74,7 @@ logger:
 - Update trigger sources
 - Data collection timing
 - Optimization solve time
+- Which limits bind in each plan's first period, from the [shadow prices](../modeling/shadow-prices.md)
 - Result processing steps
 - Error details and stack traces
 

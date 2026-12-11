@@ -48,6 +48,7 @@ from custom_components.haeo.core.context import OptimizationContext
 from custom_components.haeo.core.data.loader.config_loader import load_element_config_from_values
 from custom_components.haeo.core.data.loader.extractors.haeo import InterpolationMode
 from custom_components.haeo.core.model import ModelOutputName, Network, OutputData, OutputType, SolverError
+from custom_components.haeo.core.model.binding import BindingKind, binding_kind, binds
 from custom_components.haeo.core.model.infeasibility import InfeasibleError, RowLabel, listing
 from custom_components.haeo.core.model.topology import serialize_topology
 from custom_components.haeo.core.schema.elements import ElementConfigData, ElementConfigSchema
@@ -925,11 +926,15 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         _LOGGER.debug("Optimization completed successfully with cost: %s", cost)
         await self._report_relaxations(network, context, started_at, forecast_timestamps)
 
+        outputs = self._build_outputs(
+            network, context, loaded_configs, cost, end_time - start_time, forecast_timestamps
+        )
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            _LOGGER.debug("First period binding: %s", first_period_binding(outputs))
+
         return CoordinatorData(
             context=context,
-            outputs=self._build_outputs(
-                network, context, loaded_configs, cost, end_time - start_time, forecast_timestamps
-            ),
+            outputs=outputs,
             started_at=started_at,
             completed_at=dt_util.utc_from_timestamp(end_time).astimezone(),
             degraded_inputs=degraded,
@@ -1149,6 +1154,31 @@ class HaeoDataUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             if subentry_devices:
                 outputs[element_name] = subentry_devices
         return outputs
+
+
+def first_period_binding(outputs: Mapping[str, SubentryDevices]) -> str:
+    """Describe the limits that bind in a plan's first period, from the shadow prices among its outputs.
+
+    A binding capacity limit means the first period's decision was forced; with none,
+    it was an economic choice. Forecast limits bind by construction and are listed
+    apart, and power balance prices are left out, as they are non-zero almost everywhere.
+    """
+    found: dict[BindingKind, list[str]] = {BindingKind.CAPACITY: [], BindingKind.FORECAST: []}
+    for element_name, devices in outputs.items():
+        for device_outputs in devices.values():
+            for output_name, output in device_outputs.items():
+                kind = binding_kind(output_name)
+                if (
+                    output.type is OutputType.SHADOW_PRICE
+                    and kind in found
+                    and isinstance(output.state, float)
+                    and binds(output.state)
+                ):
+                    found[kind].append(f"{element_name} {output_name} {output.state:.4f} {output.unit}")
+    limits = found[BindingKind.CAPACITY]
+    summary = f"limits {', '.join(limits)}" if limits else "no limits, an economic choice"
+    forecasts = found[BindingKind.FORECAST]
+    return f"{summary}; forecasts {', '.join(forecasts)}" if forecasts else summary
 
 
 def _participant_name(model_element: str, participants: Collection[str]) -> str:

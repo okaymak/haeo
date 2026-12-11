@@ -55,6 +55,8 @@ Shadow-price sensors are tagged as `EntityCategory.DIAGNOSTIC`.
 They are diagnostic indicators of solver behavior, not setpoints to act on directly, so they are hidden by default in the Home Assistant UI.
 Templates and dashboards that reference them by entity ID continue to work; users who want them on a default dashboard can unhide them per entity.
 
+With [debug logging](../user-guide/data-updates.md#enable-debug-logging) on, each optimization also logs which limits bind in the plan's first period, so whether the next decision was forced or an economic choice shows without opening the sensors.
+
 ## Practical interpretation
 
 **Sign convention**: Positive shadow prices indicate that loosening the constraint would reduce total cost.

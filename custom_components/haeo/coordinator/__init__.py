@@ -12,6 +12,7 @@ from .coordinator import (
     build_coordinator_output,
     build_optimization_context,
     detect_currency_symbol,
+    first_period_binding,
     forecast_datetimes,
     price_currency_sources,
 )
@@ -29,6 +30,7 @@ __all__ = [
     "build_optimization_context",
     "detect_currency_symbol",
     "evaluate_network_connectivity",
+    "first_period_binding",
     "forecast_datetimes",
     "price_currency_sources",
 ]
